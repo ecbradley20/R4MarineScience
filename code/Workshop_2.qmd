@@ -105,3 +105,23 @@ head(metadata)
 glimpse(metadata)
 ```
 ... and it did!
+
+So now we apply the same standardization rules to the site names, using the same framework that we now know works.
+```{r}
+catch_data <- catch_data |>
+  mutate(
+    site = str_to_lower(str_trim(site)), # all lower case
+    site = str_replace_all(site, " ", "_")) |> # replace all the spaces with underscores
+  # Convert all chr to fct
+  mutate(across(where(is.character), as_factor)
+  )
+# then we do the same thing with the metadata file 
+metadata <- metadata |>
+  mutate(
+    site_name = str_to_lower(str_trim(site_name)),
+    site_name = str_replace_all(site_name, " ", "_")) |> 
+  # Convert all chr to fct
+  mutate(across(where(is.character), as_factor)
+  )
+```
+
