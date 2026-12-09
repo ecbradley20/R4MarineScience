@@ -3,7 +3,7 @@
 library(tidyverse)
 
 #  Load sensor data, 
-sensor_raw <- read_csv(here::here("R4MarineScience/data/workshop2/estuary_sonde_data.csv"))
+sensor_raw <- read_csv("C:/Users/Kaiju/Documents/GitHub/R4MarineScience/data/workshop2/estuary_sonde_data.csv")
 
 # Check sensor data
 head(sensor_raw)
