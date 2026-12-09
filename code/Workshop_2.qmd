@@ -177,8 +177,9 @@ catch_data_final |>
   )
 ```
 
-###5. Figures
-Our data is consolidated and orderly, so it's time to make something of it. Starting with salinity, we can use this kind of framework for our subsequent figures too.
+##Phase 2
+Our data is consolidated and orderly, so it's time to make something of it. The whole point of organizing, standardizing, and consolodating our disparate data was so that we could visualize and analyse it. Let's do so starting with
+### 1. Salinity
 ```{r}
 # Sort the data into a table of just what we want to know
 sal_sum <- 
@@ -202,6 +203,7 @@ sal_sum |>
        y = "Median Salinity (ppt)")
 ```
 
+### 2 & 3. Turbidity and Temperature
 We can run the same framework to make tables and plots for temperature and turbidity. Because of how well we standardized our labels, it really is the exact same code with the sole exception of typing out turbidity or temperature instead of salinity. Ain't that elegant?
 ```{r}
 turb_sum <- 
@@ -256,6 +258,7 @@ sal_sum |>
   
 ```
 
+### 4. Fish
 This is an ecological survey, lest we forget, so visualizing the fish data is also of import. Let us begin with another table.
 ```{r}
 fish_stats <- catch_data_final |>
@@ -266,7 +269,6 @@ fish_stats <- catch_data_final |>
     .groups = "drop"
   )
 ```
-
 And to bring it all home, let's make a really awesome plot from those humble 6-7 lines of code. You can use any colors you want, but earlier in the year I came up with a scheme I quite enjoy that I used again here.
 ```{r}
 fish_stats |> 
