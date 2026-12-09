@@ -13,7 +13,7 @@ This project is about optimizing and consolidating multiple datasets into a clea
 
 Phase 1 is our setup. In order to analyze the data, we need to clean up the mess we've been handed. Before anything else, we need to populate the library with the necessary packages. Consider this our preamble/staging step.
 
-```{r packages echo = FALSE}
+```{r packages, echo = FALSE}
 library(tidyverse) # Ole reliable, this includes a load of useful sub-programs: dplyr, ggplot2, lubridate (dates, as the name would suggest), and stringr (text).
 library(readxl) # One of our datesets is stored in an excel rather than a csv file, so we'll need a bespoke package to read and manipulate it.
 ```
@@ -25,7 +25,7 @@ Now that our packages are installed, let's load all of the .csv files into our l
 ```{r load-data}
 metadata <- read_csv("../data/workshop2/estuary_metadata.csv")
 species_dict <- read_csv("../data/workshop2/species_dictionary.csv")
-source(("code/diw_sensor.R"))
+source(here::here("code/diw_sensor.R"))
 ```
 
 ### 2. Prepping estuary_catch_log.xlsx
@@ -89,7 +89,7 @@ head(metadata)
 glimpse(metadata)
 ```
 Decidedly not. Let's fix that by running the same code framework we applied to catch_data.
-```{r fix-site-names}
+```{r fix-metadata-sites}
 metadata <- metadata |>
   mutate(
     # By using additional parenthetical, you can actually nest the trim command within the command to make everything lower case
@@ -100,7 +100,7 @@ metadata <- metadata |>
   )
 ```
 Now run our glimpse code again to make sure it worked...
-```{r inspect-metadata}
+```{r inspect-metadata-clean}
 head(metadata)
 glimpse(metadata)
 ```
