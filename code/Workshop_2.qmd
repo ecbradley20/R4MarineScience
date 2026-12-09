@@ -25,7 +25,7 @@ Now that our packages are installed, let's load all of the .csv files into our l
 ```{r load-data}
 metadata <- read_csv("../data/workshop2/estuary_metadata.csv")
 species_dict <- read_csv("../data/workshop2/species_dictionary.csv")
-source(here::here("code/diw_sensor.R"))
+source(("code/diw_sensor.R"))
 ```
 
 ### 2. Prepping estuary_catch_log.xlsx
@@ -105,7 +105,6 @@ head(metadata)
 glimpse(metadata)
 ```
 ... and it did!
-
 So now we apply the same standardization rules to the site names, using the same framework that we now know works.
 ```{r}
 catch_data <- catch_data |>
@@ -125,3 +124,175 @@ metadata <- metadata |>
   )
 ```
 
+Onto the taxonomic data! To begin, we take a glance at the data in its current form to identify what we'll need to fix.
+```{r check-species-names}
+catch_data |> 
+  distinct(species)
+# Can see these are different to the dictionary
+species_dict |>
+  distinct(common_name)
+```
+
+Now to apply our standard transformations.
+```{r fix-species-names}
+catch_data <- catch_data |>
+  mutate(
+    species = str_to_lower(str_trim(species)),
+    species = str_replace_all(species, " ", "_")
+  )
+```
+
+We're all standardized now, but it's better to use scientific names than common names. We'll fix this as we merge our data by the name columns.
+```{r join-species-dict}
+catch_data <- catch_data |>
+  mutate(common_name = species) |>
+  left_join(species_dict, by = join_by(common_name))
+```
+
+### 4. Final merger
+
+With all of our files and variables normalized and all of our data loaded into the directory, it's time to merge everything one last time.
+```{r join-all}
+catch_data_final <- catch_data |>
+  left_join(metadata, by = join_by(site == site_name)) |>
+  left_join(sensor_daily, by = join_by(site, date))
+```
+... and of course check to make sure it did so correctly...
+```{r check-final-join}
+glimpse(catch_data_final)
+```
+... and wrangle it into something presentable.
+```{r wrangle-final-zeros}
+catch_data_final <- 
+catch_data_final |> 
+  complete(
+    nesting(site, date, 
+           # lat, lon, 
+            zone, mean_temp, mean_salinity, mean_turbidity),
+    scientific_name
+  ) |>
+  mutate(
+    # Convert the resulting NA counts to 0
+    count = coalesce(count, 0)
+  )
+```
+
+###5. Figures
+Our data is consolidated and orderly, so it's time to make something of it. Starting with salinity, we can use this kind of framework for our subsequent figures too.
+```{r}
+# Sort the data into a table of just what we want to know
+sal_sum <- 
+  catch_data_final |>
+  group_by(zone) |>
+  summarise(
+   # sem_salinity = sd(mean_salinity) / sqrt(n()),
+    sd_salinity = sd(mean_salinity, na.rm = TRUE),
+    median_salinity = median(mean_salinity, na.rm = TRUE),
+    .groups = "drop"
+  )
+
+# And from this a plot
+sal_sum |> 
+  ggplot(aes(x = zone, y = median_salinity)) +
+  geom_point() +
+  geom_errorbar(aes(ymin = median_salinity - sd_salinity, ymax = median_salinity + sd_salinity), width = 0.2) +
+  theme_minimal() +
+  labs(#title = "Median Salinity by Zone with Standard Deviation Error Bars",
+       x = "Zone",
+       y = "Median Salinity (ppt)")
+```
+
+We can run the same framework to make tables and plots for temperature and turbidity. Because of how well we standardized our labels, it really is the exact same code with the sole exception of typing out turbidity or temperature instead of salinity. Ain't that elegant?
+```{r}
+turb_sum <- 
+  catch_data_final |>
+  group_by(zone) |>
+  summarise(
+    sd_turbidity = sd(mean_turbidity, na.rm = TRUE),
+    median_turbidity = median(mean_turbidity, na.rm = TRUE),
+    .groups = "drop"
+  )
+
+turb_sum |>
+  ggplot(aes(x = zone, y = median_turbidity)) +
+  geom_point() +
+  geom_errorbar(aes(ymin = median_turbidity - sd_turbidity, ymax = median_turbidity + sd_turbidity), width = 0.2) +
+  theme_minimal() +
+  labs(#title = "Median Turbidity by Zone with Standard Deviation Error Bars",
+       x = "Zone",
+       y = "Median Turbidity (NTU)")
+temp_sum <- 
+  catch_data_final |>
+  group_by(zone) |>
+  summarise(
+    sd_temperature = sd(mean_temp, na.rm = TRUE),
+    median_temperature = median(mean_temp, na.rm = TRUE),
+    .groups = "drop"
+  )
+
+#all the same code but selecting for the temperature variable
+temp_sum |>
+  ggplot(aes(x = zone, y = median_temperature)) +
+  geom_point() +
+  geom_errorbar(aes(ymin = median_temperature - sd_temperature, ymax = median_temperature + sd_temperature), width = 0.2) +
+  theme_minimal() +
+  labs(#title = "Median Temperature by Zone with Standard Deviation Error Bars",
+       x = "Zone",
+       y = "Median Temperature (°C)")
+```
+
+We can actually trim the fat from our salinity chart, making it a bit nicer looking. We'll use the same underpinning data, so there's no need to recreate the table we made. Look, even the code looks cleaner.
+```{r}
+#| fig-cap: "Salinity Gradient across zones. Ross River Estuary System, Townsville, NQ, Australia May 2026."
+
+sal_sum |> 
+  ggplot(aes(x = zone, y = median_salinity)) +
+  geom_point() +
+  geom_errorbar(aes(ymin = median_salinity - sd_salinity, ymax = median_salinity + sd_salinity), width = 0.2) +
+  theme_minimal() +
+  labs(#title = "Median Salinity by Zone with Standard Deviation Error Bars",
+       x = "Zone",
+       y = "Median Salinity (ppt)")
+  
+```
+
+This is an ecological survey, lest we forget, so visualizing the fish data is also of import. Let us begin with another table.
+```{r}
+fish_stats <- catch_data_final |>
+  group_by(zone, scientific_name) |>
+  summarise(
+    mean_catch = mean(count),
+    sem_catch = sd(count) / sqrt(n()),
+    .groups = "drop"
+  )
+```
+
+And to bring it all home, let's make a really awesome plot from those humble 6-7 lines of code. You can use any colors you want, but earlier in the year I came up with a scheme I quite enjoy that I used again here.
+```{r}
+fish_stats |> 
+  ggplot(aes(x = zone, y = mean_catch, fill = scientific_name)) +
+  geom_line(group = 1) +
+  # add in points from master data
+  geom_point(data = catch_data_final, aes(x = zone, y = count),
+             position = position_jitter(width = 0.2), alpha = 0.2, size = 1, inherit.aes = FALSE) + 
+  geom_point(position = "dodge", size = 4, pch = 23) +
+  # SE pretty narrow, potentially not worth plotting but let's viewer see that included
+  geom_errorbar(aes(ymin = mean_catch - sem_catch, ymax = mean_catch + sem_catch), 
+                position = position_dodge(0.9), width = 0.2) + 
+  facet_wrap(~ scientific_name, scales = "fixed") +
+  theme_minimal() +
+  theme(
+    strip.text = element_text(face = "italic", size = 10, colour = "grey20"), # spp names in italic
+   # legend.position = "bottom"
+    legend.position = "none" # legend unnecessary
+  ) +
+  labs(
+    #title = "Predatory Fish Abundance across Estuarine Salinity Gradients", # default ggplot title appears on top
+    #subtitle = "Ross River Estuary System, May 2026",
+    x = "Spatial Zone",
+    # scientific label for y axis of n day -1 use regex to get superscript
+    y = expression("Abundance (n day"^-1*")"),
+  #  y = "Daily abundance (n day^-1)"
+    y = "Abundance (per day)"
+  )
+```
